@@ -1,0 +1,708 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Kart Telemetry</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=JetBrains+Mono:wght@500;700&family=Nunito+Sans:wght@400;600;700&display=swap">
+<style>
+/* Layout: a pit-wall instrument panel. Status and alerts on top, six live readings, two 60-second charts, lap timer beside the session summary, team results below. Colours come from the AurinkoLab sun (amber) over a cool navy-tinted neutral. */
+:root{
+  --bg:#EDF1F7; --surface:#FFFFFF; --surface-2:#F3F6FB; --ink:#14213A; --muted:#566384; --line:#D5DCE9;
+  --accent:#F2A900; --on-accent:#14213A;
+  --solar:#C98400; --draw:#3558D6; --speed:#13867F;
+  --ok:#18805A; --ok-bg:#DDF4EA; --warn:#8F5A00; --warn-bg:#FFF0CC; --crit:#B3213A; --crit-bg:#FFE1E6;
+  --focus:#3558D6;
+  --display:'Fredoka',ui-rounded,'Segoe UI',Arial,sans-serif;
+  --body:'Nunito Sans','Segoe UI',Arial,sans-serif;
+  --mono:'JetBrains Mono',ui-monospace,Consolas,'Courier New',monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1628; --surface:#16213A; --surface-2:#1B2845; --ink:#E8EDF8; --muted:#9BA8C6; --line:#27375B;
+    --accent:#FFC72C; --on-accent:#14213A;
+    --solar:#FFC72C; --draw:#8AA4FF; --speed:#4FD6CD;
+    --ok:#47D19A; --ok-bg:#123A2E; --warn:#F5B73B; --warn-bg:#3A2F12; --crit:#FF8A98; --crit-bg:#4A1E28;
+    --focus:#8AA4FF; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1628; --surface:#16213A; --surface-2:#1B2845; --ink:#E8EDF8; --muted:#9BA8C6; --line:#27375B;
+  --accent:#FFC72C; --on-accent:#14213A;
+  --solar:#FFC72C; --draw:#8AA4FF; --speed:#4FD6CD;
+  --ok:#47D19A; --ok-bg:#123A2E; --warn:#F5B73B; --warn-bg:#3A2F12; --crit:#FF8A98; --crit-bg:#4A1E28;
+  --focus:#8AA4FF; color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45}
+.wrap{max-width:1120px;margin:0 auto;padding-block:20px 72px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:28px;line-height:1.1}
+h2{font-size:20px;line-height:1.2}
+.top{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+.brand{display:flex;gap:12px;align-items:center;min-width:0}
+.brand p{margin:2px 0 0;font-size:14px;color:var(--muted)}
+.conn{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;font-size:14px;font-weight:700;background:var(--surface);border:1px solid var(--line)}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.pill[data-s="demo"] i{background:var(--solar)}
+.pill[data-s="live"] i{background:var(--ok)}
+.pill[data-s="file"] i{background:var(--draw)}
+.btn{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.big{min-height:56px;font-size:18px;width:100%}
+.notice{padding:10px 14px;border-radius:10px;background:var(--surface);border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.alert{padding:12px 16px;border-radius:10px;font-weight:700}
+.alert.warn{background:var(--warn-bg);color:var(--warn)}
+.alert.crit{background:var(--crit-bg);color:var(--crit)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile,.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-width:0}
+.tile{padding:14px 16px;display:flex;flex-direction:column;gap:4px}
+.card{padding:16px;display:flex;flex-direction:column;gap:12px}
+.lbl{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.val{font-family:var(--mono);font-size:34px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap}
+.val small{font-size:15px;font-weight:500;color:var(--muted);margin-left:4px}
+.sub{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.state{align-self:flex-start;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--ok-bg);color:var(--ok)}
+.state.warn{background:var(--warn-bg);color:var(--warn)}
+.state.crit{background:var(--crit-bg);color:var(--crit)}
+.gauge{height:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);overflow:hidden}
+.gauge b{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.gauge.warn b{background:var(--warn)}
+.gauge.crit b{background:var(--crit)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:12px}
+canvas{width:100%;height:200px;display:block}
+.leg{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--muted)}
+.leg span{display:inline-flex;align-items:center;gap:6px}
+.leg i{width:14px;height:4px;border-radius:2px;display:inline-block}
+.leg b{font-family:var(--mono);color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.lapnow{font-family:var(--mono);font-size:48px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px}
+.stats div{display:flex;flex-direction:column;gap:2px}
+.stats .val{font-size:24px}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+th.n{font-family:var(--body)}
+tr.best td{font-weight:700}
+.tag{font-size:11px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--surface-2);color:var(--muted);margin-left:6px}
+.rm{font:inherit;font-size:13px;font-weight:700;background:none;border:1px solid var(--line);color:var(--muted);border-radius:8px;min-height:32px;padding:0 10px;cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:700;color:var(--muted)}
+input[type=text],input[type=number]{font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;width:100%}
+details{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+summary{cursor:pointer;font-family:var(--display);font-size:18px;font-weight:600}
+details .fields{margin-top:12px}
+.foot{font-size:13px;color:var(--muted);max-width:70ch;overflow-wrap:anywhere}
+code{font-family:var(--mono);font-size:12px;overflow-wrap:anywhere}
+.toast{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;pointer-events:none;padding:12px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.toast p{margin:0;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;font-weight:700}
+@media (prefers-reduced-motion: reduce){.gauge b{transition:none}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg width="44" height="44" viewBox="0 0 44 44" role="img" aria-label="Sun" style="flex:none">
+        <circle cx="22" cy="22" r="9" fill="var(--accent)"/>
+        <g stroke="var(--accent)" stroke-width="3" stroke-linecap="round">
+          <line x1="22" y1="4" x2="22" y2="9"/><line x1="22" y1="35" x2="22" y2="40"/>
+          <line x1="4" y1="22" x2="9" y2="22"/><line x1="35" y1="22" x2="40" y2="22"/>
+          <line x1="9.3" y1="9.3" x2="12.8" y2="12.8"/><line x1="31.2" y1="31.2" x2="34.7" y2="34.7"/>
+          <line x1="9.3" y1="34.7" x2="12.8" y2="31.2"/><line x1="31.2" y1="12.8" x2="34.7" y2="9.3"/>
+        </g>
+      </svg>
+      <div>
+        <h1>Kart Telemetry</h1>
+        <p>AurinkoLab solar-electric go-kart workshop</p>
+      </div>
+    </div>
+    <div class="conn">
+      <span class="pill" id="status" data-s="idle"><i></i><span id="statusText">Not connected</span></span>
+      <button class="btn primary" id="btnBle" type="button">Connect kart</button>
+      <button class="btn" id="btnDemo" type="button">Stop demo</button>
+      <button class="btn" id="btnFile" type="button">Open CSV</button>
+      <input type="file" id="fileIn" accept=".csv,.txt,text/csv,text/plain" hidden>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+  <div class="alert" id="alert" role="alert" hidden></div>
+
+  <section class="tiles" aria-label="Live readings">
+    <div class="tile">
+      <span class="lbl">Solar input</span>
+      <span class="val"><span id="vSolar">–</span><small>W</small></span>
+      <span class="sub" id="sSolar">– V · – A</span>
+    </div>
+    <div class="tile">
+      <span class="lbl">Battery charge</span>
+      <span class="val"><span id="vSoc">–</span><small>%</small></span>
+      <div class="gauge" id="gSoc" aria-hidden="true"><b id="gSocBar"></b></div>
+      <span class="sub" id="sSoc">– V (estimate from voltage)</span>
+    </div>
+    <div class="tile">
+      <span class="lbl">Battery power</span>
+      <span class="val"><span id="vBatt">–</span><small>W</small></span>
+      <span class="sub" id="sBatt">– A</span>
+    </div>
+    <div class="tile">
+      <span class="lbl">Speed</span>
+      <span class="val"><span id="vSpeed">–</span><small>km/h</small></span>
+      <span class="sub" id="sSpeed">max – · average –</span>
+    </div>
+    <div class="tile">
+      <span class="lbl">Motor temperature</span>
+      <span class="val"><span id="vTm">–</span><small>°C</small></span>
+      <span class="state" id="stTm">–</span>
+    </div>
+    <div class="tile">
+      <span class="lbl">Battery temperature</span>
+      <span class="val"><span id="vTb">–</span><small>°C</small></span>
+      <span class="state" id="stTb">–</span>
+    </div>
+  </section>
+
+  <section class="cols" aria-label="Last 60 seconds">
+    <div class="card">
+      <h2>Power</h2>
+      <div class="leg">
+        <span><i style="background:var(--solar)"></i>Solar <b id="lgSolar">–</b></span>
+        <span><i style="background:var(--draw)"></i>Battery <b id="lgBatt">–</b></span>
+        <span>watts, positive = battery discharging</span>
+      </div>
+      <canvas id="cvPower" role="img" aria-label="Line chart of solar power and battery power over the last 60 seconds"></canvas>
+    </div>
+    <div class="card">
+      <h2>Speed</h2>
+      <div class="leg">
+        <span><i style="background:var(--speed)"></i>Speed <b id="lgSpeed">–</b></span>
+        <span>km/h</span>
+      </div>
+      <canvas id="cvSpeed" role="img" aria-label="Line chart of speed over the last 60 seconds"></canvas>
+    </div>
+  </section>
+
+  <section class="cols">
+    <div class="card" aria-label="Lap timer">
+      <h2>Lap timer</h2>
+      <div>
+        <span class="lbl">Current lap</span>
+        <div class="lapnow" id="lapNow">0:00.0</div>
+      </div>
+      <button class="btn primary big" id="btnLap" type="button">Lap</button>
+      <p class="foot" style="margin:0">Laps are counted automatically when the kart sends a lap signal. Press Lap to time them by hand.</p>
+      <div class="tw">
+        <table>
+          <thead><tr><th>Lap</th><th class="n">Time</th><th class="n">vs best</th></tr></thead>
+          <tbody id="lapRows"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>This run</h2>
+      <div class="stats">
+        <div><span class="lbl">Time</span><span class="val" id="rTime">0:00</span></div>
+        <div><span class="lbl">Best lap</span><span class="val" id="rBest">–</span></div>
+        <div><span class="lbl">Solar harvested</span><span class="val"><span id="rSolar">0.0</span><small>Wh</small></span></div>
+        <div><span class="lbl">Battery used</span><span class="val"><span id="rUsed">0.0</span><small>Wh</small></span></div>
+      </div>
+      <div class="fields">
+        <label for="team">Team name or number
+          <input type="text" id="team" maxlength="24" autocomplete="off" placeholder="Team 1">
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn primary" id="btnSave" type="button">Save run to results</button>
+        <button class="btn" id="btnNew" type="button">New run</button>
+        <button class="btn" id="btnCsv" type="button">Download run CSV</button>
+      </div>
+      <p class="foot" style="margin:0">Use team names or numbers only. Do not type students' names.</p>
+    </div>
+  </section>
+
+  <section class="card" aria-label="Team results">
+    <div class="row" style="justify-content:space-between">
+      <h2>Team results</h2>
+      <div class="row">
+        <button class="btn" id="btnResCsv" type="button">Download results CSV</button>
+        <button class="btn" id="btnClear" type="button">Clear results</button>
+      </div>
+    </div>
+    <div class="tw">
+      <table>
+        <thead><tr>
+          <th class="n">#</th><th>Team</th><th class="n">Best lap</th><th class="n">Laps</th>
+          <th class="n">Avg km/h</th><th class="n">Max km/h</th><th class="n">Solar Wh</th><th class="n">Used Wh</th><th></th>
+        </tr></thead>
+        <tbody id="resRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <details>
+    <summary>Settings</summary>
+    <div class="fields">
+      <label for="cEmpty">Battery empty (V)<input type="number" id="cEmpty" step="0.1"></label>
+      <label for="cFull">Battery full (V)<input type="number" id="cFull" step="0.1"></label>
+      <label for="cMW">Motor warm from (°C)<input type="number" id="cMW" step="1"></label>
+      <label for="cMS">Motor stop at (°C)<input type="number" id="cMS" step="1"></label>
+      <label for="cBW">Battery warm from (°C)<input type="number" id="cBW" step="1"></label>
+      <label for="cBS">Battery stop at (°C)<input type="number" id="cBS" step="1"></label>
+    </div>
+    <p class="foot">The defaults suit a 7-cell lithium-ion pack (21.0 to 29.4 V) and are examples. Enter the values from your own battery's data sheet.</p>
+  </details>
+
+  <p class="foot">Everything on this page stays on this device. There are no accounts, no server and no student data. Results are saved only in this browser. The kart sends one line of text per reading: <code>D,t_ms,panel_v,panel_a,batt_v,batt_a,motor_c,batt_c,speed_kmh,lap</code>.</p>
+</div>
+
+<div class="toast" id="toast" hidden><p id="toastText" role="status"></p></div>
+
+<script>
+(function(){
+'use strict';
+var $ = function(id){ return document.getElementById(id); };
+var NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+var NUS_TX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+var KEY = 'aurinkolab.kartTelemetry.v1';
+var DEF = { emptyV:21.0, fullV:29.4, motorWarn:70, motorStop:90, battWarn:45, battStop:60, team:'Team 1' };
+var cfg = Object.assign({}, DEF);
+var results = [];
+var S = null;            // current run
+var mode = 'idle';       // idle | demo | live | file
+var ble = { dev:null, chr:null, buf:'' };
+var demo = { timer:null, lapPos:0, lapLen:41, lapNo:0, el:0 };
+var wakeLock = null;
+var toastTimer = null, clearTimer = null;
+
+/* ---------- storage ---------- */
+function examples(){
+  return [
+    { id:'ex1', team:'Team 3', best:37800, laps:7, avg:20.4, max:28.1, solar:44.2, used:176.0, at:null, src:'example', example:true },
+    { id:'ex2', team:'Team 1', best:39600, laps:7, avg:19.1, max:26.9, solar:44.0, used:168.5, at:null, src:'example', example:true },
+    { id:'ex3', team:'Team 4', best:42300, laps:6, avg:17.8, max:25.2, solar:38.1, used:149.9, at:null, src:'example', example:true }
+  ];
+}
+function load(){
+  var stored = null;
+  try { stored = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e) {}
+  if (stored && stored.cfg) cfg = Object.assign({}, DEF, stored.cfg);
+  results = (stored && Array.isArray(stored.results)) ? stored.results : examples();
+}
+function persist(){
+  try { localStorage.setItem(KEY, JSON.stringify({ cfg:cfg, results:results })); } catch(e) {}
+}
+
+/* ---------- helpers ---------- */
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function fmtLap(ms){
+  if (ms == null) return '–';
+  var s = ms / 1000, m = Math.floor(s / 60);
+  return m + ':' + (s - m * 60).toFixed(1).padStart(4, '0');
+}
+function fmtTime(ms){
+  var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return (h ? h + ':' + String(m).padStart(2,'0') : m) + ':' + String(r).padStart(2,'0');
+}
+function f1(v){ return (isFinite(v) ? v.toFixed(1) : '–'); }
+function toast(text){
+  $('toastText').textContent = text; $('toast').hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(function(){ $('toast').hidden = true; }, 3500);
+}
+function setNotice(text){ var n = $('notice'); n.textContent = text || ''; n.hidden = !text; }
+
+/* ---------- run state ---------- */
+function newRun(src){
+  return { src:src, t0:performance.now(), replay:false, endT:0, samples:[], laps:[], lapStart:0, lastLap:null,
+           solarWh:0, usedWh:0, maxSpeed:0, speedSum:0, speedN:0, last:null };
+}
+function now(){ return S.replay ? S.endT : performance.now() - S.t0; }
+function addLap(t){
+  var ms = t - S.lapStart;
+  if (ms < 3000) return;
+  S.laps.push(ms); S.lapStart = t;
+}
+function processSample(s){
+  var prev = S.last;
+  if (prev) {
+    var dt = clamp((s.t - prev.t) / 3600000, 0, 2 / 3600);
+    S.solarWh += Math.max(0, s.pv * s.pa) * dt;
+    S.usedWh += Math.max(0, s.bv * s.ba) * dt;
+  }
+  S.maxSpeed = Math.max(S.maxSpeed, s.spd);
+  S.speedSum += s.spd; S.speedN++;
+  if (s.lap != null) {
+    if (S.lastLap != null && s.lap > S.lastLap) addLap(s.t);
+    S.lastLap = s.lap;
+  }
+  S.samples.push(s); S.last = s;
+  if (S.samples.length > 36000) S.samples.splice(0, 1000);
+}
+function parseLine(ln){
+  ln = ln.trim(); if (!ln) return null;
+  var p = ln.split(',');
+  if (p[0] === 'D' || p[0] === 'd') p.shift();
+  if (p.length < 8) return null;
+  var v = p.map(function(x){ return x.trim() === '' ? NaN : Number(x); });
+  for (var i = 0; i < 8; i++) if (!isFinite(v[i])) return null;
+  return { t:v[0], pv:v[1], pa:v[2], bv:v[3], ba:v[4], tm:v[5], tb:v[6], spd:v[7], lap:isFinite(v[8]) ? v[8] : null };
+}
+
+/* ---------- sources ---------- */
+function stopAll(){
+  if (demo.timer) { clearInterval(demo.timer); demo.timer = null; }
+  if (ble.dev && ble.dev.gatt && ble.dev.gatt.connected) { try { ble.dev.gatt.disconnect(); } catch(e) {} }
+  ble.dev = null; ble.chr = null; ble.buf = '';
+  releaseWake();
+  mode = 'idle';
+}
+async function wake(){
+  try { if (navigator.wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch(e) {}
+}
+function releaseWake(){ try { if (wakeLock) wakeLock.release(); } catch(e) {} wakeLock = null; }
+
+function startDemo(){
+  stopAll(); S = newRun('demo'); mode = 'demo';
+  demo.lapPos = 0; demo.lapLen = 40 + Math.random() * 6; demo.lapNo = 0; demo.el = 0;
+  demo.timer = setInterval(demoTick, 200);
+  wake(); setNotice('Simulated data. Connect a kart or open a CSV file to see real readings.'); updateUi(); render();
+}
+function demoTick(){
+  var dt = 0.2; demo.el += dt; demo.lapPos += dt;
+  if (demo.lapPos >= demo.lapLen) { demo.lapPos -= demo.lapLen; demo.lapNo++; demo.lapLen = 40 + Math.random() * 6; }
+  var u = demo.lapPos / demo.lapLen, el = demo.el, r = function(){ return Math.random() - 0.5; };
+  var spd = Math.max(4, 17 + 9 * Math.sin(2 * Math.PI * u * 2 + 0.6) + r() * 0.8);
+  var ba = Math.max(1, 3 + spd * 0.95 + r() * 2.5);
+  processSample({
+    t: performance.now() - S.t0,
+    pv: 31.2 + r() * 0.6,
+    pa: Math.max(0, 3.4 + 1.1 * Math.sin(el / 25) + r() * 0.3),
+    bv: Math.max(21.5, 28.9 - el * 0.0012 - ba * 0.03 + r() * 0.05),
+    ba: ba,
+    tm: 26 + 42 * (1 - Math.exp(-el / 260)) + spd * 0.18 + r() * 0.3,
+    tb: 24 + 13 * (1 - Math.exp(-el / 420)) + ba * 0.04 + r() * 0.1,
+    spd: spd,
+    lap: demo.lapNo
+  });
+}
+
+async function connectBle(){
+  if (mode === 'live') { stopAll(); setNotice('Disconnected.'); updateUi(); return; }
+  if (!('bluetooth' in navigator)) {
+    setNotice('Bluetooth is not available in this browser or view. Open this page in Chrome or Edge on Android, Windows, macOS or ChromeOS. iPhone and iPad browsers do not support it.');
+    return;
+  }
+  var wasDemo = mode === 'demo';
+  try {
+    var dev = await navigator.bluetooth.requestDevice({
+      filters: [{ services:[NUS] }, { namePrefix:'Kart' }],
+      optionalServices: [NUS]
+    });
+    stopAll();
+    setNotice('Connecting to ' + (dev.name || 'kart') + '…');
+    dev.addEventListener('gattserverdisconnected', function(){
+      if (mode === 'live') { mode = 'idle'; releaseWake(); setNotice('Connection to the kart was lost. Press Connect kart to try again.'); updateUi(); }
+    });
+    var server = await dev.gatt.connect();
+    var svc = await server.getPrimaryService(NUS);
+    var chr = await svc.getCharacteristic(NUS_TX);
+    await chr.startNotifications();
+    var dec = new TextDecoder();
+    chr.addEventListener('characteristicvaluechanged', function(ev){
+      ble.buf += dec.decode(ev.target.value);
+      var lines = ble.buf.split('\n'); ble.buf = lines.pop();
+      for (var i = 0; i < lines.length; i++) {
+        var s = parseLine(lines[i]);
+        if (s) { s.t = performance.now() - S.t0; processSample(s); }
+      }
+    });
+    ble.dev = dev; ble.chr = chr; S = newRun('live'); mode = 'live';
+    wake(); setNotice(''); updateUi(); render();
+  } catch (e) {
+    if (wasDemo && mode === 'idle') startDemo();
+    if (e && e.name === 'NotFoundError') { return; }
+    if (e && (e.name === 'SecurityError' || e.name === 'NotAllowedError')) {
+      setNotice('This view does not allow Bluetooth. Open the page directly in Chrome or Edge, or use the downloaded file.');
+    } else {
+      setNotice('Could not connect: ' + ((e && e.message) || 'unknown error') + '. Check that the kart is switched on and in range.');
+    }
+    updateUi();
+  }
+}
+
+function importCsv(text, name){
+  stopAll(); S = newRun('file'); S.replay = true; mode = 'file';
+  var lines = text.split(/\r?\n/), t00 = null, n = 0;
+  for (var i = 0; i < lines.length; i++) {
+    var s = parseLine(lines[i]); if (!s) continue;
+    if (t00 === null) t00 = s.t;
+    s.t = s.t - t00; processSample(s); n++;
+  }
+  S.endT = S.last ? S.last.t : 0;
+  if (S.endT > 0 && S.laps.length === 0) S.lapStart = 0;
+  setNotice(n ? 'Showing ' + n + ' readings from ' + name + '.' : 'No readings found in ' + name + '. Each line needs the 8 or 9 values shown at the bottom of the page.');
+  updateUi(); render();
+}
+
+/* ---------- rendering ---------- */
+function stateOf(v, warn, stop){
+  if (v >= stop) return ['Too hot', 'crit'];
+  if (v >= warn) return ['Warm', 'warn'];
+  return ['OK', ''];
+}
+function setState(id, v, warn, stop){
+  var s = stateOf(v, warn, stop), el = $(id);
+  el.textContent = s[0]; el.className = 'state' + (s[1] ? ' ' + s[1] : '');
+}
+function render(){
+  if (!S) return;
+  var s = S.last, t = now();
+  if (s) {
+    $('vSolar').textContent = (s.pv * s.pa).toFixed(0);
+    $('sSolar').textContent = s.pv.toFixed(1) + ' V · ' + s.pa.toFixed(1) + ' A';
+    var span = Math.max(0.1, cfg.fullV - cfg.emptyV);
+    var soc = clamp((s.bv - cfg.emptyV) / span, 0, 1) * 100;
+    $('vSoc').textContent = soc.toFixed(0);
+    $('sSoc').textContent = s.bv.toFixed(1) + ' V (estimate from voltage)';
+    var g = $('gSoc'); g.className = 'gauge' + (soc < 10 ? ' crit' : soc < 20 ? ' warn' : '');
+    $('gSocBar').style.width = soc.toFixed(0) + '%';
+    var bp = s.bv * s.ba;
+    $('vBatt').textContent = (bp > 0 ? '+' : '') + bp.toFixed(0);
+    $('sBatt').textContent = Math.abs(s.ba).toFixed(1) + ' A ' + (s.ba >= 0 ? 'discharging' : 'charging');
+    $('vSpeed').textContent = s.spd.toFixed(1);
+    $('sSpeed').textContent = 'max ' + S.maxSpeed.toFixed(1) + ' · average ' + (S.speedN ? (S.speedSum / S.speedN).toFixed(1) : '–');
+    $('vTm').textContent = s.tm.toFixed(0); setState('stTm', s.tm, cfg.motorWarn, cfg.motorStop);
+    $('vTb').textContent = s.tb.toFixed(0); setState('stTb', s.tb, cfg.battWarn, cfg.battStop);
+    $('lgSolar').textContent = (s.pv * s.pa).toFixed(0) + ' W';
+    $('lgBatt').textContent = (bp > 0 ? '+' : '') + bp.toFixed(0) + ' W';
+    $('lgSpeed').textContent = s.spd.toFixed(1) + ' km/h';
+    updateAlert(s, soc);
+  }
+  $('lapNow').textContent = fmtLap(Math.max(0, t - S.lapStart));
+  $('rTime').textContent = fmtTime(t);
+  $('rBest').textContent = S.laps.length ? fmtLap(Math.min.apply(null, S.laps)) : '–';
+  $('rSolar').textContent = f1(S.solarWh);
+  $('rUsed').textContent = f1(S.usedWh);
+  renderLaps();
+  var win = S.replay ? Math.max(60000, S.endT) : 60000;
+  var o = { tEnd:t, tStart:t - win, xl0: S.replay ? '0:00' : '–60 s', xl1: S.replay ? fmtTime(S.endT) : 'now' };
+  drawChart($('cvPower'), [
+    { color:'--solar', get:function(p){ return p.pv * p.pa; } },
+    { color:'--draw', get:function(p){ return p.bv * p.ba; } }
+  ], Object.assign({ floor:100, includeZero:true }, o));
+  drawChart($('cvSpeed'), [
+    { color:'--speed', get:function(p){ return p.spd; } }
+  ], Object.assign({ floor:10, includeZero:true }, o));
+}
+function updateAlert(s, soc){
+  var msg = '', cls = '';
+  if (s.tm >= cfg.motorStop) { msg = 'Motor is at ' + s.tm.toFixed(0) + ' °C. Stop the kart and let it cool down.'; cls = 'crit'; }
+  else if (s.tb >= cfg.battStop) { msg = 'Battery is at ' + s.tb.toFixed(0) + ' °C. Stop the kart and let it cool down.'; cls = 'crit'; }
+  else if (soc < 10) { msg = 'Battery is almost empty (about ' + soc.toFixed(0) + ' %). Bring the kart in.'; cls = 'crit'; }
+  else if (s.tm >= cfg.motorWarn) { msg = 'Motor is getting warm (' + s.tm.toFixed(0) + ' °C). Ease off the throttle.'; cls = 'warn'; }
+  else if (s.tb >= cfg.battWarn) { msg = 'Battery is getting warm (' + s.tb.toFixed(0) + ' °C).'; cls = 'warn'; }
+  else if (soc < 20) { msg = 'Battery is below about 20 %.'; cls = 'warn'; }
+  var a = $('alert');
+  if (a.textContent !== msg) a.textContent = msg;
+  a.className = 'alert' + (cls ? ' ' + cls : ''); a.hidden = !msg;
+}
+function renderLaps(){
+  var body = $('lapRows'), laps = S.laps, best = laps.length ? Math.min.apply(null, laps) : null;
+  body.textContent = '';
+  if (!laps.length) {
+    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
+    td0.colSpan = 3; td0.textContent = 'No laps yet.'; tr0.appendChild(td0); body.appendChild(tr0); return;
+  }
+  for (var i = laps.length - 1; i >= Math.max(0, laps.length - 6); i--) {
+    var tr = document.createElement('tr'); if (laps[i] === best) tr.className = 'best';
+    var c1 = document.createElement('td'), c2 = document.createElement('td'), c3 = document.createElement('td');
+    c1.textContent = String(i + 1); c2.className = 'n'; c3.className = 'n';
+    c2.textContent = fmtLap(laps[i]);
+    c3.textContent = laps[i] === best ? 'Best' : '+' + ((laps[i] - best) / 1000).toFixed(1) + ' s';
+    tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); body.appendChild(tr);
+  }
+}
+function niceStep(r){
+  var p = Math.pow(10, Math.floor(Math.log10(r))), f = r / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+function drawChart(cv, defs, o){
+  var dpr = Math.min(window.devicePixelRatio || 1, 2), w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  var c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  var cs = getComputedStyle(document.documentElement);
+  var col = function(n){ return cs.getPropertyValue(n).trim(); };
+  var mono = col('--mono') || 'monospace';
+  var L = 46, R = 12, T = 10, B = 24, pw = w - L - R, ph = h - T - B;
+  var smp = S.samples, i0 = smp.length;
+  while (i0 > 0 && smp[i0 - 1].t >= o.tStart) i0--;
+  var lo = o.includeZero ? 0 : Infinity, hi = -Infinity, d, i, v;
+  for (d = 0; d < defs.length; d++) for (i = i0; i < smp.length; i++) { v = defs[d].get(smp[i]); if (isFinite(v)) { lo = Math.min(lo, v); hi = Math.max(hi, v); } }
+  if (!isFinite(lo)) lo = 0;
+  hi = Math.max(hi, o.floor);
+  var step = niceStep((hi - lo) / 4);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi <= lo) hi = lo + step;
+  var X = function(t){ return L + (t - o.tStart) / (o.tEnd - o.tStart) * pw; };
+  var Y = function(val){ return T + ph - (val - lo) / (hi - lo) * ph; };
+  c.font = '12px ' + mono; c.textAlign = 'right'; c.textBaseline = 'middle';
+  for (v = lo; v <= hi + step * 0.001; v += step) {
+    c.strokeStyle = col(Math.abs(v) < step * 0.001 && lo < 0 ? '--muted' : '--line'); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(L, Math.round(Y(v)) + 0.5); c.lineTo(w - R, Math.round(Y(v)) + 0.5); c.stroke();
+    c.fillStyle = col('--muted'); c.fillText(String(Math.round(v * 100) / 100), L - 6, Y(v));
+  }
+  c.textBaseline = 'top'; c.fillStyle = col('--muted');
+  c.textAlign = 'left'; c.fillText(o.xl0, L, h - B + 6);
+  c.textAlign = 'right'; c.fillText(o.xl1, w - R, h - B + 6);
+  c.save(); c.beginPath(); c.rect(L, T - 2, pw, ph + 4); c.clip();
+  for (d = 0; d < defs.length; d++) {
+    c.strokeStyle = col(defs[d].color); c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath();
+    var started = false, lx = null, ly = null;
+    for (i = i0; i < smp.length; i++) {
+      v = defs[d].get(smp[i]); if (!isFinite(v)) { started = false; continue; }
+      lx = X(smp[i].t); ly = Y(v);
+      if (started) c.lineTo(lx, ly); else { c.moveTo(lx, ly); started = true; }
+    }
+    c.stroke();
+    if (lx !== null) { c.fillStyle = col(defs[d].color); c.beginPath(); c.arc(lx, ly, 4, 0, Math.PI * 2); c.fill(); }
+  }
+  c.restore();
+}
+
+function renderResults(){
+  var body = $('resRows'); body.textContent = '';
+  var rows = results.slice().sort(function(a, b){
+    if (a.best == null && b.best == null) return 0;
+    if (a.best == null) return 1; if (b.best == null) return -1; return a.best - b.best;
+  });
+  if (!rows.length) {
+    var tr0 = document.createElement('tr'), td0 = document.createElement('td');
+    td0.colSpan = 9; td0.textContent = 'No saved runs yet. Press Save run to results after a run.'; tr0.appendChild(td0); body.appendChild(tr0); return;
+  }
+  rows.forEach(function(r, idx){
+    var tr = document.createElement('tr'); if (idx === 0 && r.best != null) tr.className = 'best';
+    var cells = [
+      [String(idx + 1), 'n'], [r.team, ''], [fmtLap(r.best), 'n'], [String(r.laps), 'n'],
+      [f1(r.avg), 'n'], [f1(r.max), 'n'], [f1(r.solar), 'n'], [f1(r.used), 'n']
+    ];
+    cells.forEach(function(cl, ci){
+      var td = document.createElement('td'); if (cl[1]) td.className = cl[1]; td.textContent = cl[0];
+      if (ci === 1 && (r.example || r.src === 'demo')) { var tg = document.createElement('span'); tg.className = 'tag'; tg.textContent = r.example ? 'Example' : 'Demo'; td.appendChild(tg); }
+      tr.appendChild(td);
+    });
+    var tdx = document.createElement('td'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'rm'; b.textContent = 'Remove'; b.setAttribute('aria-label', 'Remove result for ' + r.team);
+    b.addEventListener('click', function(){ results = results.filter(function(x){ return x.id !== r.id; }); persist(); renderResults(); });
+    tdx.appendChild(b); tr.appendChild(tdx); body.appendChild(tr);
+  });
+}
+
+function updateUi(){
+  var st = $('status'), tx = $('statusText');
+  var map = { idle:['idle', 'Not connected'], demo:['demo', 'Demo data'], live:['live', 'Connected' + (ble.dev && ble.dev.name ? ': ' + ble.dev.name : '')], file:['file', 'Showing a CSV file'] };
+  st.setAttribute('data-s', map[mode][0]); tx.textContent = map[mode][1];
+  $('btnBle').textContent = mode === 'live' ? 'Disconnect' : 'Connect kart';
+  $('btnDemo').textContent = mode === 'demo' ? 'Stop demo' : 'Start demo';
+  $('btnLap').disabled = mode === 'file';
+}
+
+/* ---------- files ---------- */
+async function saveFile(name, text){
+  var d = null;
+  try { if (window.claude && window.claude.use) d = await window.claude.use('downloads'); } catch(e) {}
+  if (d) {
+    try { await d.save({ filename:name, data:text }); toast('Saved ' + name); }
+    catch (e) { if (!e || e.code !== 'declined') toast('This view could not save the file.'); }
+    return;
+  }
+  try {
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type:'text/csv' }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000); toast('Saved ' + name);
+  } catch(e) { toast('Could not save the file.'); }
+}
+function csvCell(v){ v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function stamp(){ return new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '').replace(/^(\d{8})/, '$1-'); }
+
+/* ---------- events ---------- */
+$('btnBle').addEventListener('click', connectBle);
+$('btnDemo').addEventListener('click', function(){
+  if (mode === 'demo') { stopAll(); setNotice(''); updateUi(); } else startDemo();
+});
+$('btnFile').addEventListener('click', function(){ $('fileIn').click(); });
+$('fileIn').addEventListener('change', function(ev){
+  var f = ev.target.files && ev.target.files[0]; if (!f) return;
+  var rd = new FileReader();
+  rd.onload = function(){ importCsv(String(rd.result), f.name); };
+  rd.onerror = function(){ setNotice('Could not read ' + f.name + '.'); };
+  rd.readAsText(f); ev.target.value = '';
+});
+$('btnLap').addEventListener('click', function(){ if (S && !S.replay) addLap(now()); render(); });
+$('btnNew').addEventListener('click', function(){
+  if (mode === 'file' || mode === 'idle') { S = newRun('demo'); S.replay = false; render(); return; }
+  S = newRun(mode === 'live' ? 'live' : 'demo'); demo.lapNo = 0; if (mode === 'demo') { demo.el = 0; demo.lapPos = 0; }
+  render(); toast('New run started.');
+});
+$('btnSave').addEventListener('click', function(){
+  if (!S || !S.samples.length) { toast('Nothing to save yet.'); return; }
+  var team = ($('team').value || '').trim() || 'Team';
+  cfg.team = team;
+  var rec = {
+    id: Date.now().toString(36), team: team,
+    best: S.laps.length ? Math.min.apply(null, S.laps) : null, laps: S.laps.length,
+    avg: S.speedN ? S.speedSum / S.speedN : 0, max: S.maxSpeed, solar: S.solarWh, used: S.usedWh,
+    at: new Date().toISOString(), src: S.src
+  };
+  results = results.filter(function(r){ return !r.example; }); results.push(rec);
+  persist(); renderResults(); toast('Saved the run for ' + team + '.');
+});
+$('btnCsv').addEventListener('click', function(){
+  if (!S || !S.samples.length) { toast('No readings to download yet.'); return; }
+  var out = ['t_ms,panel_v,panel_a,batt_v,batt_a,motor_c,batt_c,speed_kmh,lap'];
+  S.samples.forEach(function(p){
+    out.push([Math.round(p.t), p.pv.toFixed(2), p.pa.toFixed(2), p.bv.toFixed(2), p.ba.toFixed(2), p.tm.toFixed(1), p.tb.toFixed(1), p.spd.toFixed(2), p.lap == null ? '' : p.lap].join(','));
+  });
+  saveFile('kart-run-' + stamp() + '.csv', out.join('\n') + '\n');
+});
+$('btnResCsv').addEventListener('click', function(){
+  var out = ['team,best_lap_s,laps,avg_kmh,max_kmh,solar_wh,used_wh,saved_at,source'];
+  results.forEach(function(r){
+    out.push([csvCell(r.team), r.best == null ? '' : (r.best / 1000).toFixed(1), r.laps, f1(r.avg), f1(r.max), f1(r.solar), f1(r.used), r.at || '', r.example ? 'example' : r.src].join(','));
+  });
+  saveFile('kart-results-' + stamp() + '.csv', out.join('\n') + '\n');
+});
+$('btnClear').addEventListener('click', function(){
+  var b = $('btnClear');
+  if (b.getAttribute('data-arm') === '1') {
+    clearTimeout(clearTimer); b.removeAttribute('data-arm'); b.textContent = 'Clear results';
+    results = []; persist(); renderResults(); return;
+  }
+  b.setAttribute('data-arm', '1'); b.textContent = 'Press again to clear all';
+  clearTimer = setTimeout(function(){ b.removeAttribute('data-arm'); b.textContent = 'Clear results'; }, 4000);
+});
+[['cEmpty','emptyV'],['cFull','fullV'],['cMW','motorWarn'],['cMS','motorStop'],['cBW','battWarn'],['cBS','battStop']].forEach(function(p){
+  $(p[0]).addEventListener('change', function(ev){
+    var v = parseFloat(ev.target.value); if (isFinite(v)) { cfg[p[1]] = v; persist(); render(); } else ev.target.value = cfg[p[1]];
+  });
+});
+$('team').addEventListener('change', function(ev){ cfg.team = ev.target.value.trim(); persist(); });
+document.addEventListener('visibilitychange', function(){ if (document.visibilityState === 'visible' && (mode === 'demo' || mode === 'live')) wake(); });
+window.addEventListener('resize', function(){ if (S) render(); });
+
+/* ---------- start ---------- */
+load();
+$('cEmpty').value = cfg.emptyV; $('cFull').value = cfg.fullV; $('cMW').value = cfg.motorWarn;
+$('cMS').value = cfg.motorStop; $('cBW').value = cfg.battWarn; $('cBS').value = cfg.battStop;
+$('team').value = cfg.team || '';
+renderResults();
+startDemo();
+setInterval(function(){ if (mode !== 'file') render(); }, 200);
+})();
+</script>
+
+</body></html>
