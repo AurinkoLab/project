@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Викторина IT Lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: energetic youth maker-lab, like AurinkoLab "Build • Tinker • Race"
+   IDEA: a race — every right answer moves your kart toward the finish flag
+   PICTURE: a race track with a kart that drives along the progress
+   COLOUR and TYPE: sun yellow field, ink black, electric blue accent; Archivo + Inter
+   LAYOUT: logo bar, quiz card as the main object, answers as big buttons */
+:root{color-scheme:light dark;
+ --bg:light-dark(#fffaf0,#14130f);--ink:light-dark(#16140f,#f6f1e4);--muted:light-dark(#5d574a,#b7ae9a);
+ --sun:#ffc20e;--sun-d:#e6a800;--blue:#1d5cff;--card:light-dark(#ffffff,#1f1d17);--line:light-dark(#e8dfc9,#3a362c);
+ --ok:#1a9b55;--bad:#e2402f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.logo b,.btn,.opt,.num{font-family:Archivo,Inter,sans-serif}
+.top{display:flex;align-items:center;gap:12px;padding:14px max(5vw,16px);background:var(--sun);color:#16140f}
+.mark{width:42px;height:42px;border-radius:50%;background:#16140f;color:var(--sun);display:grid;place-items:center;font:800 22px Archivo,sans-serif}
+.logo b{display:block;font-size:20px;line-height:1}.logo small{font-size:13px;letter-spacing:.02em}
+.top .tag{margin-left:auto;font-weight:600;font-size:14px;background:#16140f;color:var(--sun);padding:6px 12px;border-radius:99px}
+.hero{background:var(--sun);color:#16140f;padding:clamp(24px,4vw,48px) max(5vw,16px) clamp(70px,8vw,96px)}
+.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:800}
+.hero p{margin:0;max-width:60ch;font-weight:600}
+.wrap{max-width:900px;margin:-60px auto 40px;padding:0 max(4vw,12px)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:22px;padding:clamp(18px,3.5vw,36px);box-shadow:0 14px 40px rgba(0,0,0,.12)}
+.track{position:relative;height:54px;margin:0 0 18px;border-radius:14px;background:repeating-linear-gradient(90deg,#3b3832 0 26px,#2f2c27 26px 52px)}
+.track:before{content:"";position:absolute;left:10px;right:10px;top:50%;border-top:3px dashed #fff8;}
+.flag{position:absolute;right:0;top:0;bottom:0;width:22px;border-radius:0 14px 14px 0;background:conic-gradient(#fff 25%,#111 0 50%,#fff 0 75%,#111 0) 0 0/11px 11px}
+.kart{position:absolute;top:50%;left:6px;transform:translateY(-50%);transition:left .6s cubic-bezier(.3,1.4,.5,1)}
+.meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-bottom:8px}
+.topic{font-weight:600;color:var(--blue)}
+h2{font-size:clamp(22px,3.6vw,32px);line-height:1.15;margin:4px 0 20px;text-wrap:balance}
+.opts{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;font-size:18px;font-weight:600;line-height:1.3;padding:16px;border-radius:16px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;min-height:64px}
+.opt:hover:not(:disabled){border-color:var(--sun-d);transform:translateY(-1px)}
+.opt:focus-visible,.btn:focus-visible,.chip:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.opt .l{flex:none;width:32px;height:32px;border-radius:10px;background:var(--sun);color:#16140f;display:grid;place-items:center;font-weight:800}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--bg))}.opt.ok .l{background:var(--ok);color:#fff}
+.opt.bad{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,var(--bg))}.opt.bad .l{background:var(--bad);color:#fff}
+.opt:disabled{cursor:default}
+.why{margin-top:18px;padding:16px 18px;border-radius:16px;background:color-mix(in srgb,var(--blue) 9%,var(--card));border:2px solid color-mix(in srgb,var(--blue) 30%,transparent)}
+.why b{display:block;margin-bottom:4px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:20px}
+.btn{font-size:18px;font-weight:700;border:0;border-radius:99px;padding:14px 26px;min-height:48px;cursor:pointer;background:#16140f;color:var(--sun)}
+.btn.y{background:var(--sun);color:#16140f}.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.modes{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr));margin:18px 0}
+.mode{text-align:left;padding:20px;border-radius:18px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;font:inherit}
+.mode h3{margin:0 0 6px;font-size:22px}.mode p{margin:0;color:var(--muted);font-size:15px}
+.mode:hover{border-color:var(--sun-d)}
+.topics{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0;list-style:none}
+.topics li{font-size:14px;font-weight:600;padding:6px 12px;border-radius:99px;background:color-mix(in srgb,var(--sun) 25%,var(--bg));border:1px solid var(--line)}
+.teams{display:grid;gap:10px;margin:14px 0}
+.teams input{font:16px Inter,sans-serif;padding:12px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.chip{font:700 16px Archivo,sans-serif;padding:12px 16px;min-height:48px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ok);border-color:var(--ok);color:#fff}
+.board{display:grid;gap:8px;margin:16px 0}
+.bar{display:grid;grid-template-columns:minmax(0,10em) minmax(0,1fr) 3em;gap:10px;align-items:center;font-weight:600}
+.bar i{display:block;height:22px;border-radius:8px;background:var(--sun);min-width:4px}.bar span:last-child{text-align:right}
+.big{font:800 clamp(56px,12vw,96px)/1 Archivo,sans-serif;margin:6px 0}
+.review{margin-top:18px;padding-left:1.2em}.review li{margin:6px 0}.review .x{color:var(--bad)}.review .v{color:var(--ok)}
+.foot{text-align:center;color:var(--muted);font-size:13px;padding:0 16px 30px}
+.hide{display:none!important}
+@media(max-width:600px){.opts,.modes{grid-template-columns:minmax(0,1fr)}.top .tag{display:none}.opt{font-size:17px}}
+@media(prefers-reduced-motion:reduce){.kart{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="mark">A</div>
+  <div class="logo"><b>AurinkoLab</b><small>Build • Tinker • Race</small></div>
+  <span class="tag">IT Lab · ноябрь</span>
+</header>
+<section class="hero">
+  <h1>Викторина IT Lab: что мы собрали в ноябре</h1>
+  <p>🔧 Собираем ⚡ Программируем 🏁 Отвечаем*</p>
+</section>
+
+<main class="wrap">
+  <div class="card" id="app"></div>
+</main>
+<p class="foot">* Сначала подумай, потом жми. © AurinkoLab Espoo</p>
+
+<script>
+{
+const Q=[
+// Гидроэнергия и лосось
+{t:"Лосось и ГЭС",q:"Что такое гидроэнергия?",o:["Энергия движущейся воды, которую превращают в электричество","Энергия ветра, который крутит лопасти","Энергия, которую получают, сжигая уголь","Энергия, которая хранится в батарейках"],a:0,w:"«Гидро» значит «вода». Падающая или текущая вода крутит машины, и они вырабатывают электричество."},
+{t:"Лосось и ГЭС",q:"Что крутит вода на гидроэлектростанции (ГЭС)?",o:["Солнечную панель","Турбину, которая вращает генератор","Насос в каждом доме","Парус на крыше станции"],a:1,w:"Плотина держит воду в водохранилище. Вода падает вниз, крутит турбину, а турбина вращает генератор: так получается электричество."},
+{t:"Лосось и ГЭС",q:"Откуда у реки берётся энергия, если копнуть глубже?",o:["Из глубины Земли","От Луны","От Солнца: оно испаряет воду, и та выпадает дождём в горах","Из электричества самой ГЭС"],a:2,w:"Солнце (по-фински aurinko!) нагревает воду, она поднимается паром и выпадает дождём высоко в горах. Поэтому гидроэнергия возобновляемая."},
+{t:"Лосось и ГЭС",q:"Зачем взрослый лосось плывёт против течения вверх по реке?",o:["Чтобы найти тёплое море","Чтобы отложить икру там, где он сам родился","Потому что вниз плыть скучно","Чтобы спрятаться от рыбаков в плотине"],a:1,w:"Лосось рождается в реке, растёт в море и возвращается в родную реку на нерест. Плотина перегораживает ему дорогу."},
+{t:"Лосось и ГЭС",q:"Как называется «лестница» из маленьких бассейнов-ступенек, по которым рыба поднимается в обход плотины?",o:["Рыбоход (рыбная лестница)","Шлюз для кораблей","Водосток","Турбина"],a:0,w:"Рыбоход похож на цепочку маленьких водопадов. Лосось перепрыгивает или переплывает со ступеньки на ступеньку."},
+{t:"Лосось и ГЭС",q:"Рыба заплывает в бак с водой, бак поднимают наверх и выпускают рыбу за плотину. Что это?",o:["Рыбная ферма","Рыбоподъёмник: лифт для рыбы","Аквариум","Генератор"],a:1,w:"Рыбоподъёмник работает как лифт. Он нужен там, где плотина слишком высокая для рыбной лестницы."},
+{t:"Лосось и ГЭС",q:"Зачем перед турбинами ставят решётки и сетки?",o:["Чтобы задерживать воду","Для красоты","Чтобы молодые лососи, которые плывут в море, не попали в турбину","Чтобы турбина крутилась быстрее"],a:2,w:"Молодь лосося (смолты) плывёт вниз по реке к морю. Решётки и обходные каналы уводят рыбу от опасных лопастей."},
+// Датчик цвета
+{t:"Датчик цвета",q:"Как датчик цвета «узнаёт» цвет кубика?",o:["Слушает, какой звук издаёт кубик","Светит на поверхность и измеряет отражённый свет","Измеряет температуру кубика","Взвешивает кубик"],a:1,w:"У датчика есть свой фонарик. Красный кубик отражает больше красного света, синий — больше синего. Поэтому кубик нужно держать близко к датчику."},
+{t:"Датчик цвета",q:"Датчик цвета видит красный, и мотор начинает крутиться. Кто здесь вход, а кто выход?",o:["Датчик: вход, мотор: выход","Мотор: вход, датчик: выход","Оба: выходы","Оба: входы"],a:0,w:"Вход (input) приносит программе информацию из мира, выход (output) что-то делает в мире."},
+// Bee-havior
+{t:"Bee-havior",q:"«Когда датчик пчелы видит цвет, пчела двигается». Как это называется в программировании?",o:["Событие (event)","Цикл (loop)","Пароль","Функция"],a:0,w:"Событие запускает действие каждый раз, когда происходит: увидела пчела цвет, и сразу реагирует."},
+{t:"Bee-havior",q:"Почему наша пчела двигалась по-разному?",o:["Потому что у неё разряжалась батарейка","Потому что дул ветер","Потому что она случайно выбирала движение","Потому что датчик видел разные цвета, и на каждый цвет было своё событие"],a:3,w:"Разный цвет → разное событие → разное движение. Как настоящая пчела, которая летит на цветок."},
+// Secret Solver
+{t:"Secret Solver",q:"В Secret Solver машина ждёт, пока датчик увидит правильный цвет пароля. Какой блок это делает?",o:["«Повторять всегда»","«Ждать, пока…» (wait until)","«Играть звук»","«Остановить программу»"],a:1,w:"«Ждать, пока…» — это условие: программа стоит и проверяет, пока оно не станет верным. Тогда она идёт дальше."},
+{t:"Secret Solver",q:"Что такое условие (conditional) в программе?",o:["Красивое название программы","Блок, который повторяет действия","Проверка «верно или нет», от которой зависит, что программа сделает дальше","Звук, который играет робот"],a:2,w:"Если цвет правильный — дверь открывается, если нет — ждём дальше. Так работают условия."},
+{t:"Secret Solver",q:"Какой пароль самый надёжный?",o:["12345","Имя твоей кошки","qwerty","Lego!Solnce_2026#Rak"],a:3,w:"Надёжный пароль длинный и смешивает буквы, цифры и знаки. Простые пароли угадывают за секунды."},
+// Critter Crossing
+{t:"Critter Crossing",q:"Какая проблема была в Critter Crossing?",o:["Через природу проложили новое шоссе, и животным опасно его переходить","Медведь и мышь не могли найти еду","Грузовик сломался в лесу","В лесу закончилась вода"],a:0,w:"Шоссе разрезает дом животных пополам. Инженеры строят для них переходы: тоннели под дорогой и мосты над ней."},
+{t:"Critter Crossing",q:"Что такое критерии (criteria)?",o:["Животные, которые живут у дороги","Условия, которым должно соответствовать решение, чтобы считаться удачным","Детали LEGO для моста","Знаки на дороге"],a:1,w:"Например: «по переходу проходят и медведь, и мышь» и «машины не мешают». Решение проверяют по критериям."},
+{t:"Critter Crossing",q:"Кто такие защитники природы (conservationists)?",o:["Водители грузовиков","Строители дорог","Люди, которые охраняют природу и диких животных","Продавцы консервов"],a:2,w:"Защитники природы помогают находить решения, чтобы стройка меньше вредила животным."},
+// Bridge
+{t:"Мосты",q:"Каким был самый первый «мост» в истории?",o:["Бревно, упавшее через ручей","Каменная арка","Мост на тросах","Железный мост"],a:0,w:"Так было в доисторические времена. Сегодня большой мост строит команда инженеров и много рабочих."},
+{t:"Мосты",q:"У какого моста дорога висит на тросах, натянутых между высокими башнями?",o:["Балочный","Висячий","Консольный","Мост из бревна"],a:1,w:"Мы разбирали четыре типа: балочный, консольный, висячий и вантовый. У висячего главные тросы провисают дугой между башнями."},
+{t:"Мосты",q:"Трос моста тянут в разные стороны. Как называется такая нагрузка?",o:["Сжатие","Растяжение","Кручение","Трение"],a:1,w:"Тросы работают на растяжение, а опоры и колонны — на сжатие."},
+{t:"Мосты",q:"Мы сравниваем, какой мост выдержит больше груза. Что сделает испытание честным?",o:["Класть больше груза на мост друзей","Нагружать мосты одинаково и менять только одну вещь","Испытывать только свой мост","Каждый раз менять всё сразу"],a:1,w:"Это честный эксперимент: всё одинаково, кроме того, что мы проверяем."},
+// Drop from the Top
+{t:"Drop from the Top",q:"Кабинка аттракциона едет вверх и падает вниз 5 раз. Как запрограммировать это короче всего?",o:["Пять раз скопировать одни и те же блоки","Поставить цикл «повторить 5 раз»","Поставить блок «ждать»","Нажимать кнопку 5 раз"],a:1,w:"Цикл (loop) повторяет кусок программы нужное количество раз. Код получается короче и понятнее."},
+{t:"Drop from the Top",q:"Что значит итерировать (iterate) программу и модель?",o:["Удалить всё и начать заново","Улучшать шаг за шагом: попробовал, проверил, исправил","Сделать как у соседей","Включить робота ещё раз"],a:1,w:"Мы так улучшали свой аттракцион: пробовали, смотрели, что получилось, и меняли код и модель."},
+// Music Machine
+{t:"Music Machine",q:"Что такое функция в программировании?",o:["Набор блоков с именем: его один раз создают, а потом вызывают сколько угодно раз","Ошибка в программе","Датчик в DJ-пульте","Самый громкий звук"],a:0,w:"В DJ-пульте функция играла бит. Её определили один раз, а потом вызывали, когда нужен этот бит."},
+{t:"Music Machine",q:"Зачем мы создавали новые функции для DJ-пульта?",o:["Чтобы программа стала длиннее","Чтобы робот ехал быстрее","Чтобы упорядочить код: каждая функция отвечает за свою часть музыки","Чтобы выключить звук"],a:2,w:"Функции делят большую программу на понятные части (компоненты). Их легко менять и использовать снова."}
+];
+const L="ABCD", app=document.getElementById("app");
+let mode="solo",i=0,score=0,teams=[],answers=[],revealed=false,picked=new Set();
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const topics=[...new Set(Q.map(x=>x.t))];
+const kart=`<svg width="46" height="30" viewBox="0 0 46 30" aria-hidden="true"><rect x="6" y="9" width="30" height="11" rx="4" fill="#ffc20e"/><rect x="18" y="3" width="10" height="9" rx="3" fill="#1d5cff"/><circle cx="12" cy="23" r="6" fill="#111"/><circle cx="34" cy="23" r="6" fill="#111"/><circle cx="12" cy="23" r="2" fill="#ddd"/><circle cx="34" cy="23" r="2" fill="#ddd"/><path d="M36 11h6v5h-6z" fill="#e6a800"/></svg>`;
+
+function start(){
+  app.innerHTML=`<h2>${Q.length} вопросов про ноябрь</h2>
+  <p>Каждый правильный ответ продвигает карт к финишу. Без таймера: можно подумать.</p>
+  <ul class="topics">${topics.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>
+  <div class="modes">
+    <button class="mode" id="mSolo"><h3>🏎 Играю сам</h3><p>Каждый отвечает на своём устройстве и сразу видит, прав ли он.</p></button>
+    <button class="mode" id="mTeam"><h3>🏁 Команды</h3><p>Для большого экрана: команды отвечают, учитель открывает ответ и ставит очки.</p></button>
+  </div>`;
+  app.querySelector("#mSolo").onclick=()=>{mode="solo";go()};
+  app.querySelector("#mTeam").onclick=setup;
+}
+function setup(){
+  const def=["Моторы","Датчики","Пчёлы","Лососи"];
+  app.innerHTML=`<h2>Команды</h2><p>Впишите названия (пустые поля не участвуют).</p>
+  <div class="teams">${def.map((d,k)=>`<input id="t${k}" value="${k<3?d:""}" placeholder="Команда ${k+1}" maxlength="24" aria-label="Команда ${k+1}">`).join("")}</div>
+  <div class="row"><button class="btn y" id="go">Старт!</button><button class="btn ghost" id="back">Назад</button></div>`;
+  app.querySelector("#go").onclick=()=>{teams=[0,1,2,3].map(k=>app.querySelector("#t"+k).value.trim()).filter(Boolean).map(n=>({n,s:0}));if(teams.length<1)return;mode="team";go()};
+  app.querySelector("#back").onclick=start;
+}
+function go(){i=0;score=0;answers=[];teams.forEach(t=>t.s=0);show()}
+function track(){
+  const done=mode==="solo"?score:i;const pct=Math.min(1,done/Q.length);
+  return `<div class="track" aria-hidden="true"><div class="flag"></div><div class="kart" style="left:calc(6px + (100% - 80px)*${pct})">${kart}</div></div>`;
+}
+function show(){
+  revealed=false;picked=new Set();const x=Q[i];
+  app.innerHTML=`${track()}<div class="meta"><span class="topic">${esc(x.t)}</span><span>Вопрос ${i+1} из ${Q.length}${mode==="solo"?` · очки: ${score}`:""}</span></div>
+  <h2>${esc(x.q)}</h2>
+  <div class="opts">${x.o.map((o,k)=>`<button class="opt" data-k="${k}"><span class="l">${L[k]}</span><span>${esc(o)}</span></button>`).join("")}</div>
+  <div id="after"></div>
+  ${mode==="team"?`<div class="row" id="rv"><button class="btn" id="reveal">Показать ответ</button></div>`:""}`;
+  app.querySelectorAll(".opt").forEach(b=>b.onclick=()=>{if(mode==="solo")answer(+b.dataset.k);else{app.querySelectorAll(".opt").forEach(z=>z.style.borderColor="");b.style.borderColor="var(--blue)"}});
+  if(mode==="team")app.querySelector("#reveal").onclick=()=>answer(-1);
+  requestAnimationFrame(()=>{const k=app.querySelector(".kart");if(k)k.style.left=k.style.left});
+}
+function answer(k){
+  if(revealed)return;revealed=true;const x=Q[i];
+  if(mode==="solo"){answers.push(k);if(k===x.a)score++}
+  app.querySelectorAll(".opt").forEach(b=>{const n=+b.dataset.k;b.disabled=true;if(n===x.a)b.classList.add("ok");else if(n===k)b.classList.add("bad")});
+  const right=k===x.a;
+  let html=`<div class="why"><b>${mode==="solo"?(right?"Верно! 🎉":"Почти! Правильный ответ: "+L[x.a]):"Правильный ответ: "+L[x.a]}</b>${esc(x.w)}</div>`;
+  if(mode==="team")html+=`<p style="margin:18px 0 0;font-weight:600">Какие команды ответили верно?</p><div class="chips">${teams.map((t,n)=>`<button class="chip" aria-pressed="false" data-n="${n}">${esc(t.n)}</button>`).join("")}</div>`;
+  html+=`<div class="row"><button class="btn y" id="next">${i<Q.length-1?"Дальше →":"Финиш 🏁"}</button></div>`;
+  const rv=app.querySelector("#rv");if(rv)rv.remove();
+  app.querySelector("#after").innerHTML=html;
+  app.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{const n=+c.dataset.n,on=!picked.has(n);on?picked.add(n):picked.delete(n);c.setAttribute("aria-pressed",on)});
+  app.querySelector("#next").onclick=()=>{picked.forEach(n=>teams[n].s++);i++;i<Q.length?show():finish()};
+  if(mode==="solo"){const kt=app.querySelector(".kart");kt.style.left=`calc(6px + (100% - 80px)*${score/Q.length})`;}
+  app.querySelector("#next").focus({preventScroll:true});
+}
+function finish(){
+  if(mode==="solo"){
+    const p=score/Q.length,msg=p>=.9?"Чемпион трассы! 🏆":p>=.7?"Отличная гонка! 🥈":p>=.5?"Хороший заезд! Ещё немного практики.":"Старт есть — попробуй ещё раз!";
+    app.innerHTML=`${track()}<h2>${msg}</h2><div class="big">${score}/${Q.length}</div>
+    <details><summary style="cursor:pointer;font-weight:600">Посмотреть ошибки</summary><ol class="review">${Q.map((x,n)=>answers[n]===x.a?"":`<li><b>${esc(x.q)}</b><br><span class="v">✔ ${esc(x.o[x.a])}</span></li>`).join("")||"<li>Ошибок нет!</li>"}</ol></details>
+    <div class="row"><button class="btn y" id="again">Ещё раз</button><button class="btn ghost" id="home">В начало</button></div>`;
+  }else{
+    const max=Math.max(...teams.map(t=>t.s),1),top=Math.max(...teams.map(t=>t.s)),win=teams.filter(t=>t.s===top).map(t=>t.n);
+    app.innerHTML=`<h2>🏁 Финиш! ${win.length>1?"Ничья: ":"Победила команда "}${esc(win.join(" и "))}</h2>
+    <div class="board">${[...teams].sort((a,b)=>b.s-a.s).map(t=>`<div class="bar"><span>${esc(t.n)}</span><i style="width:${t.s/max*100}%"></i><span class="num">${t.s}</span></div>`).join("")}</div>
+    <div class="row"><button class="btn y" id="again">Ещё раз</button><button class="btn ghost" id="home">В начало</button></div>`;
+  }
+  app.querySelector("#again").onclick=go;app.querySelector("#home").onclick=start;
+}
+start();
+}
+</script>
+</body>
+</html>
